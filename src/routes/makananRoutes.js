@@ -4,35 +4,12 @@ const router = express.Router();
 const verifyFirebaseToken = require("../middlewares/authMiddleware");
 const makananController = require("../controllers/makananController");
 
-// Semua endpoint makanan wajib menggunakan Firebase Authentication
-router.get(
-  "/makanan",
-  verifyFirebaseToken,
-  makananController.getAll
-);
+router.use("/makanan", verifyFirebaseToken);
 
-router.get(
-  "/makanan/:id",
-  verifyFirebaseToken,
-  makananController.getById
-);
-
-router.post(
-  "/makanan",
-  verifyFirebaseToken,
-  makananController.create
-);
-
-router.put(
-  "/makanan/:id",
-  verifyFirebaseToken,
-  makananController.update
-);
-
-router.delete(
-  "/makanan/:id",
-  verifyFirebaseToken,
-  makananController.delete
-);
+router.get("/makanan", makananController.getAll);
+router.get("/makanan/:id", makananController.getById);
+router.post("/makanan", makananController.create);
+router.put("/makanan/:id", makananController.update);
+router.delete("/makanan/:id", makananController.delete);
 
 module.exports = router;

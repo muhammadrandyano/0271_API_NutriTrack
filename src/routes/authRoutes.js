@@ -3,7 +3,9 @@ const router = express.Router();
 const verifyFirebaseToken = require("../middlewares/authMiddleware");
 const authController = require("../controllers/authController");
 
-router.get("/profile", verifyFirebaseToken, authController.profile);
-router.post("/auth/sync", verifyFirebaseToken, authController.syncUser);
+router.use(["/profile", "/auth"], verifyFirebaseToken);
+
+router.get("/profile", authController.profile);
+router.post("/auth/sync", authController.syncUser);
 
 module.exports = router;
