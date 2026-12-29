@@ -10,8 +10,19 @@ function parseNonNegativeNumber(value) {
     return null;
   }
 
+  if (
+    typeof value === "string" &&
+    !/^-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value.trim())
+  ) {
+    return null;
+  }
+
   const parsed = Number(value);
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+  return Number.isFinite(parsed) &&
+    parsed >= 0 &&
+    parsed <= Number.MAX_SAFE_INTEGER
+    ? parsed
+    : null;
 }
 
 function validateDocumentId(value) {
@@ -38,52 +49,6 @@ function validateDate(value) {
   );
 }
 
-function validateFoodPayload(body) {
-  if (!isObject(body)) {
-    return { error: "Body request harus berupa object JSON" };
-  }
-
-  const nama_makanan =
-    typeof body.nama_makanan === "string" ? body.nama_makanan.trim() : "";
-  if (!nama_makanan || nama_makanan.length > 120) {
-    return { error: "nama_makanan wajib diisi (maksimal 120 karakter)" };
-  }
-
-  const fields = ["kalori", "protein", "karbohidrat", "lemak"];
-  const values = {};
-  for (const field of fields) {
-    if (field === "kalori" || body[field] !== undefined) {
-      const parsed = parseNonNegativeNumber(body[field]);
-      if (parsed === null) {
-        return { error: `${field} harus berupa angka nol atau lebih` };
-      }
-      values[field] = parsed;
-    } else {
-      values[field] = 0;
-    }
-  }
-
-  let porsi = body.porsi;
-  if (porsi !== undefined) {
-    if (
-      typeof porsi !== "string" ||
-      !porsi.trim() ||
-      porsi.trim().length > 80
-    ) {
-      return { error: "porsi harus berupa teks 1 sampai 80 karakter" };
-    }
-    porsi = porsi.trim();
-  }
-
-  return {
-    data: {
-      nama_makanan,
-      ...values,
-      ...(porsi === undefined ? {} : { porsi }),
-    },
-  };
-}
-
 function validatePortion(value) {
   if (typeof value !== "number" && typeof value !== "string") {
     return null;
@@ -101,6 +66,5 @@ module.exports = {
   parseNonNegativeNumber,
   validateDate,
   validateDocumentId,
-  validateFoodPayload,
   validatePortion,
 };

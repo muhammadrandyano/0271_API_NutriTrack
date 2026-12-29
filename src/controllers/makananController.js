@@ -1,9 +1,7 @@
 
 const MakananModel = require("../models/makananModel");
-const {
-  validateDocumentId,
-  validateFoodPayload,
-} = require("../validations/requestValidation");
+const { validateDocumentId } = require("../validations/requestValidation");
+const { validateFoodPayload } = require("../validations/foodValidation");
 
 const makananController = {
   getAll: async (req, res) => {

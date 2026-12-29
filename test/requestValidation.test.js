@@ -3,9 +3,9 @@ const assert = require("node:assert/strict");
 const {
   validateDate,
   validateDocumentId,
-  validateFoodPayload,
   validatePortion,
 } = require("../src/validations/requestValidation");
+const { validateFoodPayload } = require("../src/validations/foodValidation");
 
 test("validates food payload and applies optional nutrient defaults", () => {
   assert.deepEqual(
@@ -34,6 +34,34 @@ test("rejects invalid food values rather than coercing empty strings", () => {
       protein: -1,
     }).error,
     /protein/
+  );
+  assert.match(
+    validateFoodPayload({ nama_makanan: "Nasi", kalori: "0x10" }).error,
+    /kalori/
+  );
+  assert.match(
+    validateFoodPayload({
+      nama_makanan: "Nasi",
+      kalori: Number.MAX_SAFE_INTEGER + 2,
+    }).error,
+    /kalori/
+  );
+});
+
+test("counts food labels by Unicode characters", () => {
+  assert.equal(
+    validateFoodPayload({
+      nama_makanan: "🍎".repeat(120),
+      kalori: 1,
+    }).error,
+    undefined
+  );
+  assert.match(
+    validateFoodPayload({
+      nama_makanan: "🍎".repeat(121),
+      kalori: 1,
+    }).error,
+    /nama_makanan/
   );
 });
 
