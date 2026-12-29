@@ -18,6 +18,9 @@ test("health endpoint returns the API status", async (t) => {
     success: true,
     message: "NutriTrack API berjalan",
   });
+  assert.equal(response.headers.get("x-powered-by"), null);
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  assert.ok(response.headers.get("content-security-policy"));
 });
 
 test("all protected API routes reject missing Firebase tokens", async (t) => {
@@ -136,4 +139,40 @@ test("CORS rejects values that contain paths instead of origins", () => {
 
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /origin HTTP\(S\), tanpa path/);
+});
+
+test("proxy trust accepts only explicit non-negative hop counts", () => {
+  const invalidProxySetting = spawnSync(
+    process.execPath,
+    ["-e", "require('./src/config/runtime')"],
+    {
+      cwd: process.cwd(),
+      env: {
+        ...process.env,
+        NODE_ENV: "test",
+        TRUST_PROXY_HOPS: "true",
+      },
+      encoding: "utf8",
+    }
+  );
+  assert.notEqual(invalidProxySetting.status, 0);
+  assert.match(invalidProxySetting.stderr, /TRUST_PROXY_HOPS/);
+
+  const validProxySetting = spawnSync(
+    process.execPath,
+    [
+      "-e",
+      "const app=require('./app'); if(app.get('trust proxy')!==1) process.exit(1)",
+    ],
+    {
+      cwd: process.cwd(),
+      env: {
+        ...process.env,
+        NODE_ENV: "test",
+        TRUST_PROXY_HOPS: "1",
+      },
+      encoding: "utf8",
+    }
+  );
+  assert.equal(validProxySetting.status, 0, validProxySetting.stderr);
 });

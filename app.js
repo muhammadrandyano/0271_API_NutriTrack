@@ -3,7 +3,10 @@ const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 const { rateLimit } = require("express-rate-limit");
-const { getCorsOrigins } = require("./src/config/runtime");
+const {
+  getCorsOrigins,
+  getTrustProxyHops,
+} = require("./src/config/runtime");
 const ApiError = require("./src/utils/apiError");
 const errorHandler = require("./src/middlewares/errorHandler");
 const app = express();
@@ -14,6 +17,11 @@ const riwayatRoutes = require("./src/routes/riwayatRoutes");
 
 app.disable("x-powered-by");
 app.use(helmet());
+
+const trustProxyHops = getTrustProxyHops();
+if (trustProxyHops !== undefined) {
+  app.set("trust proxy", trustProxyHops);
+}
 
 const corsOrigins = getCorsOrigins();
 app.use(

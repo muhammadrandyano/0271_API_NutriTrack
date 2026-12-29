@@ -6,6 +6,11 @@ const corsOrigins = (process.env.CORS_ORIGIN || "")
   .split(",")
   .map((origin) => origin.trim())
   .filter(Boolean);
+const rawTrustProxyHops = process.env.TRUST_PROXY_HOPS?.trim();
+const trustProxyHops =
+  rawTrustProxyHops === undefined || rawTrustProxyHops === ""
+    ? undefined
+    : Number(rawTrustProxyHops);
 
 if (isProduction && devBypassEnabled) {
   throw new Error("USE_DEV_BYPASS tidak boleh aktif di production");
@@ -13,6 +18,13 @@ if (isProduction && devBypassEnabled) {
 
 if (isProduction && corsOrigins.length === 0) {
   throw new Error("CORS_ORIGIN wajib diatur di production");
+}
+
+if (
+  trustProxyHops !== undefined &&
+  (!Number.isSafeInteger(trustProxyHops) || trustProxyHops < 0)
+) {
+  throw new Error("TRUST_PROXY_HOPS harus berupa bilangan bulat nol atau lebih");
 }
 
 for (const origin of corsOrigins) {
@@ -39,4 +51,5 @@ module.exports = {
   isProduction,
   isDevBypassEnabled: () => devBypassEnabled && !isProduction,
   getCorsOrigins,
+  getTrustProxyHops: () => trustProxyHops,
 };
