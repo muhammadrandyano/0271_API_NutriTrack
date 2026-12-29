@@ -1,97 +1,125 @@
-
 const { db } = require("../config/firebase");
 
-const RiwayatModel = {
-  // Ambil riwayat berdasarkan UID pengguna dan tanggal
-  getByUserAndDate: async (userId, tanggal) => {
-    const snapshot = await db
-      .collection("users")
-      .doc(userId)
-      .collection("riwayat")
-      .where("tanggal", "==", tanggal)
-      .get();
+function getUserCollection(database, userId, collectionName) {
+  return database
+    .collection("users")
+    .doc(userId)
+    .collection(collectionName);
+}
 
-    const items = snapshot.docs.map((doc) => ({
-      id: doc.id,
-      ...doc.data(),
-    }));
+function createRiwayatModel(database) {
+  return {
+    getByUserAndDate: async (userId, tanggal) => {
+      const snapshot = await getUserCollection(
+        database,
+        userId,
+        "riwayat"
+      )
+        .where("tanggal", "==", tanggal)
+        .get();
 
-    // Urutkan dari waktu terbaru
-    items.sort((a, b) => {
-      return new Date(b.created_at || 0) - new Date(a.created_at || 0);
-    });
+      const items = snapshot.docs.map((doc) => ({
+        id: doc.id,
+        ...doc.data(),
+      }));
 
-    return items;
-  },
+      items.sort(
+        (a, b) =>
+          new Date(b.created_at || 0).getTime() -
+          new Date(a.created_at || 0).getTime()
+      );
 
-  // Tambahkan riwayat konsumsi
-  create: async ({ userId, makanan_id, jumlah, tanggal }) => {
-    const foodRef = db
-      .collection("users")
-      .doc(userId)
-      .collection("custom_foods")
-      .doc(String(makanan_id));
+      return items;
+    },
 
-    const foodDoc = await foodRef.get();
+    create: async ({ userId, makanan_id, jumlah, tanggal }) => {
+      const foodRef = getUserCollection(
+        database,
+        userId,
+        "custom_foods"
+      ).doc(String(makanan_id));
+      const historyRef = getUserCollection(
+        database,
+        userId,
+        "riwayat"
+      ).doc();
+      const portionCount = Number(jumlah);
 
-    if (!foodDoc.exists) {
-      const error = new Error("Makanan tidak ditemukan");
-      error.statusCode = 404;
-      throw error;
-    }
+      if (!Number.isFinite(portionCount) || portionCount <= 0) {
+        const error = new Error("Jumlah porsi tidak valid");
+        error.statusCode = 400;
+        throw error;
+      }
 
-    const makanan = foodDoc.data();
-    const jumlahPorsi = Number(jumlah);
+      return database.runTransaction(async (transaction) => {
+        const foodSnapshot = await transaction.get(foodRef);
 
-    if (!Number.isFinite(jumlahPorsi) || jumlahPorsi <= 0) {
-      const error = new Error("Jumlah porsi tidak valid");
-      error.statusCode = 400;
-      throw error;
-    }
+        if (!foodSnapshot.exists) {
+          const error = new Error("Makanan tidak ditemukan");
+          error.statusCode = 404;
+          throw error;
+        }
 
-    const data = {
-      makanan_id: String(makanan_id),
-      nama_makanan: makanan.nama_makanan,
-      jumlah: jumlahPorsi,
-      jumlah_porsi: jumlahPorsi,
-      tanggal,
-      waktu_makan: new Date().toISOString(),
-      total_kalori: Number(makanan.kalori || 0) * jumlahPorsi,
-      total_protein: Number(makanan.protein || 0) * jumlahPorsi,
-      total_karbohidrat: Number(makanan.karbohidrat || 0) * jumlahPorsi,
-      total_lemak: Number(makanan.lemak || 0) * jumlahPorsi,
-      created_at: new Date().toISOString(),
-    };
+        const food = foodSnapshot.data();
+        const nutrients = {
+          kalori: Number(food.kalori ?? 0),
+          protein: Number(food.protein ?? 0),
+          karbohidrat: Number(food.karbohidrat ?? 0),
+          lemak: Number(food.lemak ?? 0),
+        };
+        const totals = {};
 
-    const ref = await db
-      .collection("users")
-      .doc(userId)
-      .collection("riwayat")
-      .add(data);
+        for (const [nutrient, value] of Object.entries(nutrients)) {
+          const total = value * portionCount;
+          if (!Number.isFinite(value) || value < 0 || !Number.isFinite(total)) {
+            const error = new Error("Data nutrisi makanan tidak valid");
+            error.statusCode = 422;
+            throw error;
+          }
+          totals[`total_${nutrient}`] = total;
+        }
 
-    return {
-      id: ref.id,
-      ...data,
-    };
-  },
+        const timestamp = new Date().toISOString();
+        const data = {
+          makanan_id: String(makanan_id),
+          nama_makanan: food.nama_makanan,
+          jumlah: portionCount,
+          jumlah_porsi: portionCount,
+          tanggal,
+          waktu_makan: timestamp,
+          ...totals,
+          created_at: timestamp,
+        };
 
-  // Hapus riwayat milik pengguna
-  delete: async (id, userId) => {
-    const ref = db
-      .collection("users")
-      .doc(userId)
-      .collection("riwayat")
-      .doc(String(id));
+        transaction.create(historyRef, data);
 
-    const doc = await ref.get();
+        return {
+          id: historyRef.id,
+          ...data,
+        };
+      });
+    },
 
-    if (!doc.exists) {
-      return false;
-    }
+    delete: async (id, userId) => {
+      const historyRef = getUserCollection(
+        database,
+        userId,
+        "riwayat"
+      ).doc(String(id));
 
-    await ref.delete();
-    return true;
-  },
-};
+      return database.runTransaction(async (transaction) => {
+        const snapshot = await transaction.get(historyRef);
 
-module.exports = RiwayatModel;
+        if (!snapshot.exists) {
+          return false;
+        }
+
+        transaction.delete(historyRef);
+        return true;
+      });
+    },
+  };
+}
+
+module.exports = createRiwayatModel(db);
+module.exports.createRiwayatModel = createRiwayatModel;
