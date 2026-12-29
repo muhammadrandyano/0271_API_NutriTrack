@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const MakananModel = require("../src/models/makananModel");
 const makananController = require("../src/controllers/makananController");
+const dispatchController = require("../testHelpers/dispatchController");
 
 async function withModelStubs(stubs, run) {
   const originals = {};
@@ -74,7 +75,8 @@ test("food creation validates before persistence and returns the created record"
     },
     async () => {
       const invalidResponse = createResponse();
-      await makananController.create(
+      await dispatchController(
+        makananController.create,
         { user: { uid: "owner-1" }, body: { nama_makanan: "Oat" } },
         invalidResponse
       );
@@ -122,7 +124,8 @@ test("food update and delete preserve not-found responses", async () => {
       assert.equal(updateResponse.body.data.owner_uid, "owner-1");
 
       const missingResponse = createResponse();
-      await makananController.getById(
+      await dispatchController(
+        makananController.getById,
         { user: { uid: "owner-1" }, params: { id: "missing" } },
         missingResponse
       );

@@ -57,12 +57,22 @@ test("rejects absent and invalid Firebase ID tokens with 401", async () => {
   });
 
   const missingResponse = createResponse();
-  await middleware(createRequest(undefined), missingResponse, () => {});
-  assert.equal(missingResponse.statusCode, 401);
+  let missingError;
+  await middleware(createRequest(undefined), missingResponse, (error) => {
+    missingError = error;
+  });
+  assert.equal(missingError.statusCode, 401);
 
   const invalidResponse = createResponse();
-  await middleware(createRequest("Bearer bad-token"), invalidResponse, () => {});
-  assert.equal(invalidResponse.statusCode, 401);
+  let invalidError;
+  await middleware(
+    createRequest("Bearer bad-token"),
+    invalidResponse,
+    (error) => {
+      invalidError = error;
+    }
+  );
+  assert.equal(invalidError.statusCode, 401);
 });
 
 test("reports Firebase verification outages as 503 instead of rejecting tokens", async () => {
@@ -76,12 +86,14 @@ test("reports Firebase verification outages as 503 instead of rejecting tokens",
     }),
     devBypassEnabled: () => false,
   });
-  const res = createResponse();
+  let middlewareError;
 
-  await middleware(createRequest("Bearer token"), res, () => {});
+  await middleware(createRequest("Bearer token"), createResponse(), (error) => {
+    middlewareError = error;
+  });
 
-  assert.equal(res.statusCode, 503);
-  assert.equal(res.body.success, false);
+  assert.equal(middlewareError.statusCode, 503);
+  assert.equal(middlewareError.message, "Layanan autentikasi sementara tidak tersedia");
 });
 
 test("limits the development identity bypass to the injected non-production flag", async () => {

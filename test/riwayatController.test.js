@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const RiwayatModel = require("../src/models/riwayatModel");
 const riwayatController = require("../src/controllers/riwayatController");
+const dispatchController = require("../testHelpers/dispatchController");
 
 async function withModelStubs(stubs, run) {
   const originals = {};
@@ -79,7 +80,8 @@ test("history creation normalizes portions and reports missing food as 404", asy
     },
     async () => {
       const response = createResponse();
-      await riwayatController.createRiwayat(
+      await dispatchController(
+        riwayatController.createRiwayat,
         {
           user: { uid: "owner-1" },
           body: {
@@ -93,7 +95,8 @@ test("history creation normalizes portions and reports missing food as 404", asy
       assert.equal(response.statusCode, 201);
 
       const invalidDateResponse = createResponse();
-      await riwayatController.createRiwayat(
+      await dispatchController(
+        riwayatController.createRiwayat,
         {
           user: { uid: "owner-1" },
           body: {
@@ -118,7 +121,8 @@ test("history creation normalizes portions and reports missing food as 404", asy
     },
     async () => {
       const response = createResponse();
-      await riwayatController.createRiwayat(
+      await dispatchController(
+        riwayatController.createRiwayat,
         {
           user: { uid: "owner-1" },
           body: { makanan_id: "missing-food", jumlah: 1 },
@@ -138,7 +142,8 @@ test("history deletion passes the UID to the model and distinguishes missing rec
     },
     async () => {
       const deleted = createResponse();
-      await riwayatController.deleteRiwayat(
+      await dispatchController(
+        riwayatController.deleteRiwayat,
         {
           user: { uid: "owner-1" },
           params: { id: "history-1" },
@@ -148,7 +153,8 @@ test("history deletion passes the UID to the model and distinguishes missing rec
       assert.equal(deleted.statusCode, 200);
 
       const missing = createResponse();
-      await riwayatController.deleteRiwayat(
+      await dispatchController(
+        riwayatController.deleteRiwayat,
         {
           user: { uid: "owner-1" },
           params: { id: "other-history" },

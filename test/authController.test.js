@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const authController = require("../src/controllers/authController");
+const dispatchController = require("../testHelpers/dispatchController");
 
 function createResponse() {
   return {
@@ -34,7 +35,8 @@ test("profile returns a stable response when Firebase has no email claim", () =>
 test("syncUser rejects an explicitly empty custom name", async () => {
   const res = createResponse();
 
-  await authController.syncUser(
+  await dispatchController(
+    authController.syncUser,
     {
       user: { uid: "firebase-user-1" },
       body: { nama_lengkap: "" },

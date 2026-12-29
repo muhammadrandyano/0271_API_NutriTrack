@@ -1,5 +1,6 @@
 const { getAuth } = require("../config/firebase");
 const { isDevBypassEnabled } = require("../config/runtime");
+const ApiError = require("../utils/apiError");
 
 const invalidTokenCodes = new Set([
   "auth/argument-error",
@@ -26,11 +27,7 @@ function createVerifyFirebaseToken({
     const tokenMatch = authHeader?.match(/^Bearer\s+(\S+)$/i);
 
     if (!tokenMatch) {
-      return res.status(401).json({
-        status: "error",
-        success: false,
-        message: "Unauthorized: Token tidak ditemukan",
-      });
+      return next(new ApiError(401, "Unauthorized: Token tidak ditemukan"));
     }
 
     let decodedToken;
@@ -38,27 +35,25 @@ function createVerifyFirebaseToken({
       decodedToken = await getFirebaseAuth().verifyIdToken(tokenMatch[1]);
     } catch (error) {
       if (invalidTokenCodes.has(error.code)) {
-        return res.status(401).json({
-          status: "error",
-          success: false,
-          message: "Unauthorized: Token tidak valid atau sudah kedaluwarsa",
-        });
+        return next(
+          new ApiError(
+            401,
+            "Unauthorized: Token tidak valid atau sudah kedaluwarsa"
+          )
+        );
       }
 
-      console.error("Firebase verifyIdToken gagal:", error.code || "unknown");
-      return res.status(503).json({
-        status: "error",
-        success: false,
-        message: "Layanan autentikasi sementara tidak tersedia",
-      });
+      return next(
+        new ApiError(
+          503,
+          "Layanan autentikasi sementara tidak tersedia",
+          { cause: error }
+        )
+      );
     }
 
     if (!decodedToken?.uid) {
-      return res.status(401).json({
-        status: "error",
-        success: false,
-        message: "Unauthorized: Token tidak valid",
-      });
+      return next(new ApiError(401, "Unauthorized: Token tidak valid"));
     }
 
     req.user = decodedToken;

@@ -4,6 +4,8 @@ const cors = require("cors");
 const helmet = require("helmet");
 const { rateLimit } = require("express-rate-limit");
 const { getCorsOrigins } = require("./src/config/runtime");
+const ApiError = require("./src/utils/apiError");
+const errorHandler = require("./src/middlewares/errorHandler");
 const app = express();
 
 const authRoutes = require("./src/routes/authRoutes");
@@ -60,39 +62,10 @@ app.use("/api", authRoutes);
 app.use("/api", makananRoutes);
 app.use("/api", riwayatRoutes);
 
-app.use((req, res) => {
-  res.status(404).json({
-    status: "error",
-    success: false,
-    message: "Endpoint tidak ditemukan",
-  });
+app.use((req, res, next) => {
+  next(new ApiError(404, "Endpoint tidak ditemukan"));
 });
-
-app.use((error, req, res, next) => {
-  if (res.headersSent) {
-    return next(error);
-  }
-
-  const statusCode =
-    [400, 403, 413].includes(error.status) ? error.status : 500;
-
-  if (statusCode === 500) {
-    console.error("Unhandled API error:", error.message);
-  }
-
-  return res.status(statusCode).json({
-    status: "error",
-    success: false,
-    message:
-      statusCode === 413
-        ? "Ukuran request melebihi batas 1 MB"
-        : statusCode === 400
-          ? "Format JSON request tidak valid"
-          : statusCode === 403
-            ? "Origin tidak diizinkan"
-          : "Terjadi kesalahan pada server",
-  });
-});
+app.use(errorHandler);
 
 const port = Number(process.env.PORT || 3000);
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
