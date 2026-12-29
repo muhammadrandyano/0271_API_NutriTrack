@@ -1,0 +1,36 @@
+{
+  "name": "0271_api_nutritrack",
+  "version": "1.0.0",
+  "description": "REST API NutriTrack berbasis Express dan Firebase Firestore",
+  "main": "app.js",
+  "scripts": {
+    "test": "node --test",
+    "test:firebase": "node src/config/testConnection.js",
+    "dev": "nodemon app.js",
+    "start": "node app.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/muhammadrandyano/0271_API_NutriTrack.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/muhammadrandyano/0271_API_NutriTrack/issues"
+  },
+  "homepage": "https://github.com/muhammadrandyano/0271_API_NutriTrack#readme",
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "firebase-admin": "^14.6.0",
+    "helmet": "^9.0.0",
+    "morgan": "^1.12.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}

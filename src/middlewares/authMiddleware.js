@@ -1,0 +1,47 @@
+const { getAuth } = require("../config/firebase");
+const { isDevBypassEnabled } = require("../config/runtime");
+
+const verifyFirebaseToken = async (req, res, next) => {
+  if (isDevBypassEnabled()) {
+    req.user = {
+      uid: "dev-user-nutritrack-0271",
+      email: "dev.nutritrack@example.com",
+      name: "Dev NutriTrack",
+    };
+    return next();
+  }
+
+  const authHeader = req.get("authorization");
+  const tokenMatch = authHeader?.match(/^Bearer\s+(\S+)$/i);
+
+  if (!tokenMatch) {
+    return res.status(401).json({
+      status: "error",
+      success: false,
+      message: "Unauthorized: Token tidak ditemukan",
+    });
+  }
+
+  try {
+    const decodedToken = await getAuth().verifyIdToken(tokenMatch[1]);
+    if (!decodedToken.uid) {
+      return res.status(401).json({
+        status: "error",
+        success: false,
+        message: "Unauthorized: Token tidak valid",
+      });
+    }
+
+    req.user = decodedToken;
+    return next();
+  } catch (error) {
+    console.error("Firebase verifyIdToken gagal:", error.code || "unknown");
+    return res.status(401).json({
+      status: "error",
+      success: false,
+      message: "Unauthorized: Token tidak valid atau sudah kedaluwarsa",
+    });
+  }
+};
+
+module.exports = verifyFirebaseToken;
