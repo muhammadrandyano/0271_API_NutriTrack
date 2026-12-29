@@ -6,7 +6,7 @@ Firestore pada dokumen milik Firebase UID masing-masing pengguna.
 
 ## Teknologi
 
-- Node.js 20 atau lebih baru
+- Node.js 22 atau lebih baru (syarat Firebase Admin SDK 14)
 - Express 5
 - Firebase Admin SDK 14.7+ (Authentication dan Firestore)
 - Helmet, CORS, dan express-rate-limit
@@ -29,7 +29,7 @@ testHelpers/       Helper dispatch untuk tes controller
 
 ## Persyaratan dan menjalankan lokal
 
-1. Gunakan Node.js 20+ dan jalankan `npm install`.
+1. Gunakan Node.js 22+ dan jalankan `npm install`.
 2. Salin `.env.example` menjadi `.env`, lalu isi konfigurasi yang diperlukan.
 3. Siapkan kredensial Firebase Admin melalui salah satu cara di bawah ini.
 4. Jalankan `npm test`, lalu mulai server dengan `npm run dev` atau
