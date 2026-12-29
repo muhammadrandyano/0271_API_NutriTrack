@@ -6,6 +6,7 @@ const {
   validatePortion,
 } = require("../src/validations/requestValidation");
 const { validateFoodPayload } = require("../src/validations/foodValidation");
+const { validateHistoryPayload } = require("../src/validations/historyValidation");
 
 test("validates food payload and applies optional nutrient defaults", () => {
   assert.deepEqual(
@@ -71,6 +72,7 @@ test("validates real calendar dates and Firestore document IDs", () => {
   assert.equal(validateDate("2025-2-09"), false);
   assert.equal(validateDocumentId("food-123"), true);
   assert.equal(validateDocumentId("invalid/id"), false);
+  assert.equal(validateDocumentId("🍎".repeat(376)), false);
 });
 
 test("accepts only positive finite portion amounts", () => {
@@ -78,4 +80,42 @@ test("accepts only positive finite portion amounts", () => {
   assert.equal(validatePortion(""), null);
   assert.equal(validatePortion(0), null);
   assert.equal(validatePortion(Infinity), null);
+  assert.equal(validatePortion(Number.MAX_SAFE_INTEGER + 2), null);
+});
+
+test("normalizes history aliases and rejects invalid IDs, portions, and dates", () => {
+  assert.deepEqual(
+    validateHistoryPayload(
+      { makanan_id: "food-1", jumlah: "1.5" },
+      "2026-12-29"
+    ),
+    {
+      data: {
+        makanan_id: "food-1",
+        jumlah: 1.5,
+        tanggal: "2026-12-29",
+      },
+    }
+  );
+  assert.match(
+    validateHistoryPayload(
+      { makanan_id: "food-1", jumlah_porsi: 0 },
+      "2026-12-29"
+    ).error,
+    /jumlah_porsi/
+  );
+  assert.match(
+    validateHistoryPayload(
+      { makanan_id: "invalid/id" },
+      "2026-12-29"
+    ).error,
+    /makanan_id/
+  );
+  assert.match(
+    validateHistoryPayload(
+      { makanan_id: "food-1", tanggal: "2026-02-30" },
+      "2026-12-29"
+    ).error,
+    /tanggal/
+  );
 });

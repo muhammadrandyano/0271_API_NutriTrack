@@ -1,11 +1,7 @@
 
 const RiwayatModel = require("../models/riwayatModel");
-const {
-  isObject,
-  validateDate,
-  validateDocumentId,
-  validatePortion,
-} = require("../validations/requestValidation");
+const { validateDate, validateDocumentId } = require("../validations/requestValidation");
+const { validateHistoryPayload } = require("../validations/historyValidation");
 
 const riwayatController = {
   // GET /api/riwayat
@@ -64,51 +60,20 @@ const riwayatController = {
 
   // POST /api/riwayat
   createRiwayat: async (req, res) => {
-    if (!isObject(req.body)) {
+    const defaultDate = new Date().toISOString().slice(0, 10);
+    const validation = validateHistoryPayload(req.body, defaultDate);
+    if (validation.error) {
       return res.status(400).json({
         status: "error",
         success: false,
-        message: "Body request harus berupa object JSON",
+        message: validation.error,
       });
     }
 
     try {
-      const makanan_id = req.body.makanan_id;
-      const jumlah =
-        req.body.jumlah_porsi ?? req.body.jumlah ?? 1;
-      const tanggal =
-        req.body.tanggal ?? new Date().toISOString().slice(0, 10);
-
-      if (!validateDocumentId(makanan_id)) {
-        return res.status(400).json({
-          status: "error",
-          success: false,
-          message: "makanan_id tidak valid",
-        });
-      }
-
-      const jumlahPorsi = validatePortion(jumlah);
-      if (jumlahPorsi === null) {
-        return res.status(400).json({
-          status: "error",
-          success: false,
-          message: "makanan_id dan jumlah porsi yang valid wajib diisi",
-        });
-      }
-
-      if (!validateDate(tanggal)) {
-        return res.status(400).json({
-          status: "error",
-          success: false,
-          message: "tanggal harus menggunakan format YYYY-MM-DD yang valid",
-        });
-      }
-
       const created = await RiwayatModel.create({
         userId: req.user.uid,
-        makanan_id,
-        jumlah: jumlahPorsi,
-        tanggal,
+        ...validation.data,
       });
 
       return res.status(201).json({

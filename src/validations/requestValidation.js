@@ -29,7 +29,7 @@ function validateDocumentId(value) {
   return (
     typeof value === "string" &&
     value.trim().length > 0 &&
-    value.length <= 1500 &&
+    Buffer.byteLength(value, "utf8") <= 1500 &&
     !value.includes("/")
   );
 }
@@ -58,7 +58,11 @@ function validatePortion(value) {
   }
 
   const parsed = Number(value);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  return Number.isFinite(parsed) &&
+    parsed > 0 &&
+    parsed <= Number.MAX_SAFE_INTEGER
+    ? parsed
+    : null;
 }
 
 module.exports = {
