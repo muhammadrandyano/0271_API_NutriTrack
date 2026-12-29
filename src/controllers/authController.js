@@ -3,6 +3,14 @@ const UserModel = require("../models/userModel");
 const { isObject } = require("../validations/requestValidation");
 
 const authController = {
+  profile: (req, res) =>
+    res.status(200).json({
+      status: "success",
+      success: true,
+      uid: req.user.uid,
+      email: req.user.email ?? null,
+    }),
+
   syncUser: async (req, res) => {
     if (req.body !== undefined && !isObject(req.body)) {
       return res.status(400).json({
@@ -16,7 +24,7 @@ const authController = {
       const { uid, name, email } = req.user;
 
       const customNama =
-        req.body?.nama_lengkap || req.body?.nama;
+        req.body?.nama_lengkap ?? req.body?.nama;
       if (
         customNama !== undefined &&
         (typeof customNama !== "string" ||
