@@ -1,5 +1,8 @@
 const { getAuth } = require("../config/firebase");
-const { isDevBypassEnabled } = require("../config/runtime");
+const {
+  getDevBypassUser,
+  isDevBypassEnabled,
+} = require("../config/runtime");
 const ApiError = require("../utils/apiError");
 
 const invalidTokenCodes = new Set([
@@ -15,11 +18,7 @@ function createVerifyFirebaseToken({
 } = {}) {
   return async function verifyFirebaseToken(req, res, next) {
     if (devBypassEnabled()) {
-      req.user = {
-        uid: "dev-user-nutritrack-0271",
-        email: "dev.nutritrack@example.com",
-        name: "Dev NutriTrack",
-      };
+      req.user = getDevBypassUser();
       return next();
     }
 
