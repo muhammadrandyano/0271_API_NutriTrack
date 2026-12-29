@@ -1,0 +1,99 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { spawnSync } = require("node:child_process");
+
+process.env.NODE_ENV = "test";
+process.env.USE_DEV_BYPASS = "false";
+
+const app = require("../app");
+
+test("health endpoint returns the API status", async (t) => {
+  const server = app.listen(0);
+  t.after(() => server.close());
+
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/`);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    status: "success",
+    success: true,
+    message: "NutriTrack API berjalan",
+  });
+});
+
+test("all protected API routes reject missing Firebase tokens", async (t) => {
+  const server = app.listen(0);
+  t.after(() => server.close());
+
+  const protectedRoutes = [
+    ["/api/profile", "GET"],
+    ["/api/auth/sync", "POST"],
+    ["/api/makanan", "GET"],
+    ["/api/makanan/food-id", "GET"],
+    ["/api/makanan", "POST"],
+    ["/api/makanan/food-id", "PUT"],
+    ["/api/makanan/food-id", "DELETE"],
+    ["/api/riwayat", "GET"],
+    ["/api/riwayat", "POST"],
+    ["/api/riwayat/history-id", "DELETE"],
+  ];
+
+  for (const [route, method] of protectedRoutes) {
+    const response = await fetch(
+      `http://127.0.0.1:${server.address().port}${route}`,
+      { method }
+    );
+    assert.equal(response.status, 401, `${method} ${route}`);
+    assert.equal(
+      response.headers.get("content-type").includes("application/json"),
+      true
+    );
+    assert.equal((await response.json()).success, false);
+  }
+
+});
+
+test("unknown endpoints return a consistent JSON 404", async (t) => {
+  const server = app.listen(0);
+  t.after(() => server.close());
+
+  const response = await fetch(
+    `http://127.0.0.1:${server.address().port}/api/unknown`
+  );
+  assert.equal(response.status, 404);
+  assert.equal((await response.json()).success, false);
+});
+
+test("malformed JSON returns a consistent client error", async (t) => {
+  const server = app.listen(0);
+  t.after(() => server.close());
+
+  const response = await fetch(
+    `http://127.0.0.1:${server.address().port}/api/auth/sync`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{",
+    }
+  );
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).success, false);
+});
+
+test("production refuses to start with the development authentication bypass", () => {
+  const result = spawnSync(
+    process.execPath,
+    ["-e", "require('./src/config/runtime')"],
+    {
+      cwd: process.cwd(),
+      env: {
+        ...process.env,
+        NODE_ENV: "production",
+        USE_DEV_BYPASS: "true",
+      },
+      encoding: "utf8",
+    }
+  );
+
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /USE_DEV_BYPASS/);
+});
