@@ -8,7 +8,7 @@ Firestore pada dokumen milik Firebase UID masing-masing pengguna.
 
 - Node.js 20 atau lebih baru
 - Express 5
-- Firebase Admin SDK (Authentication dan Firestore)
+- Firebase Admin SDK 14.7+ (Authentication dan Firestore)
 - Helmet, CORS, dan express-rate-limit
 - Node.js built-in test runner
 
@@ -24,6 +24,7 @@ src/
   routes/          Routing API
   validations/     Validasi payload dan parameter
 test/              Tes validasi dan endpoint HTTP
+testHelpers/       Helper dispatch untuk tes controller
 ```
 
 ## Persyaratan dan menjalankan lokal
@@ -58,11 +59,18 @@ valid dan akses jaringan; tidak berjalan sebagai bagian dari `npm test`.
 
 `USE_DEV_BYPASS` default-nya `false`. Aktifkan hanya untuk pengembangan lokal
 yang terisolasi. Server akan menolak startup bila bypass diaktifkan dengan
-`NODE_ENV=production`. Endpoint data saat bypass aktif tetap memakai Firestore.
+`NODE_ENV=production`. `DEV_BYPASS_UID` hanya mengubah UID lokal saat bypass
+aktif; nilai default tetap `dev-user-nutritrack-0271`. Endpoint data saat
+bypass aktif tetap memakai Firestore.
 
-`CORS_ORIGIN` adalah daftar origin yang dipisahkan koma. Jika tidak diatur,
-middleware CORS menggunakan default package (mengizinkan request browser dari
-semua origin); atur allowlist khusus untuk deployment.
+`CORS_ORIGIN` adalah daftar origin HTTP(S) tanpa path yang dipisahkan koma.
+Production wajib memiliki allowlist valid. Di development, bila tidak diatur,
+middleware CORS memakai default package yang mengizinkan request browser dari
+semua origin; atur allowlist khusus bila dibutuhkan.
+
+Jika server berjalan di belakang reverse proxy, `TRUST_PROXY_HOPS` dapat
+diatur ke jumlah hop tepercaya (bilangan bulat, misalnya `1`). Jangan gunakan
+nilai boolean `true`; jumlah hop harus sesuai topologi proxy deployment.
 
 ## Autentikasi
 
@@ -130,13 +138,21 @@ API dibatasi 300 request per 15 menit per alamat IP.
 ## Pengujian
 
 - `npm test`: tes unit validasi dan tes HTTP health, autentikasi tanpa token,
-  serta endpoint tidak dikenal; tidak memerlukan credential Firebase.
+  handler error, controller, model dengan Firestore fake, serta konfigurasi
+  security. Tidak memerlukan credential Firebase; tes integrasi Firestore
+  dilewati.
 - `npm run test:firebase`: koneksi baca-saja ke Firestore; perlu credential
   lokal/deployment dan tidak mencetak nilai credential.
+- `npm run test:integration`: CRUD makanan dan riwayat melalui HTTP dan
+  Firestore nyata. Opt-in dengan `RUN_FIREBASE_INTEGRATION_TESTS=true` serta
+  credential Firebase. Tes menggunakan UID bypass acak dan membersihkan hanya
+  dokumen yang dibuatnya; jangan jalankan pada project yang tidak boleh menerima
+  penulisan data.
 
-CRUD Firestore dan verifikasi token sungguhan memerlukan Firebase project serta
-token uji dari project tersebut; tes otomatis lokal tidak mengklaim
-menjalankan operasi itu.
+Middleware Firebase diuji dengan verifier terinjeksi untuk token valid,
+invalid, dan outage. Tes integrasi menggunakan development bypass dan tidak
+menguji token ID yang diterbitkan Firebase; untuk menguji token sungguhan,
+gunakan token uji dari Firebase project Anda.
 
 ## Progress
 
@@ -144,5 +160,7 @@ menjalankan operasi itu.
 - Token Firebase diverifikasi sebelum mengakses endpoint privat.
 - CRUD makanan, sinkronisasi profil, serta pencatatan/penghapusan riwayat
   menggunakan scope Firebase UID.
-- Validasi request dan dokumentasi endpoint tersedia; tes HTTP dan validasi
-  dijalankan melalui `npm test`.
+- Penulisan makanan dan riwayat berjalan dalam transaksi Firestore; CRUD
+  endpoint dan cleanup data uji dapat diperiksa lewat tes integrasi opt-in.
+- Validasi request, error JSON terpusat, dokumentasi endpoint, serta tes
+  unit/HTTP tersedia.
