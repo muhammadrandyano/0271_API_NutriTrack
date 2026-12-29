@@ -88,6 +88,7 @@ test("production refuses to start with the development authentication bypass", (
       env: {
         ...process.env,
         NODE_ENV: "production",
+        CORS_ORIGIN: "https://api.example.com",
         USE_DEV_BYPASS: "true",
       },
       encoding: "utf8",
@@ -96,4 +97,43 @@ test("production refuses to start with the development authentication bypass", (
 
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /USE_DEV_BYPASS/);
+});
+
+test("production requires an explicit CORS origin allowlist", () => {
+  const result = spawnSync(
+    process.execPath,
+    ["-e", "require('./src/config/runtime')"],
+    {
+      cwd: process.cwd(),
+      env: {
+        ...process.env,
+        NODE_ENV: "production",
+        CORS_ORIGIN: "",
+        USE_DEV_BYPASS: "false",
+      },
+      encoding: "utf8",
+    }
+  );
+
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /CORS_ORIGIN wajib/);
+});
+
+test("CORS rejects values that contain paths instead of origins", () => {
+  const result = spawnSync(
+    process.execPath,
+    ["-e", "require('./src/config/runtime')"],
+    {
+      cwd: process.cwd(),
+      env: {
+        ...process.env,
+        NODE_ENV: "test",
+        CORS_ORIGIN: "https://api.example.com/path",
+      },
+      encoding: "utf8",
+    }
+  );
+
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /origin HTTP\(S\), tanpa path/);
 });
