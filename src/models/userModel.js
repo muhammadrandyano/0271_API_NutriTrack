@@ -1,5 +1,6 @@
 
 const { db } = require("../config/firebase");
+const buildUserData = require("../utils/userProfile");
 
 const usersCollection = db.collection("users");
 
@@ -19,32 +20,26 @@ const UserModel = {
 
   // Tambahkan atau perbarui data pengguna
   upsertFromFirebase: async ({ firebase_uid, nama, email }) => {
-    const safeNama =
-      nama ||
-      (email ? email.split("@")[0] : "Pengguna NutriTrack");
-
-    const safeEmail = email || `${firebase_uid}@firebase.local`;
-
     const userRef = usersCollection.doc(firebase_uid);
-    const existingUser = await userRef.get();
+    const timestamp = new Date().toISOString();
 
-    const data = {
-      firebase_uid,
-      nama_lengkap: safeNama,
-      email: safeEmail,
-      updated_at: new Date().toISOString(),
-    };
+    return db.runTransaction(async (transaction) => {
+      const snapshot = await transaction.get(userRef);
+      const existingUser = snapshot.exists ? snapshot.data() : null;
+      const data = buildUserData(
+        { firebase_uid, nama, email },
+        existingUser,
+        timestamp
+      );
 
-    if (!existingUser.exists) {
-      data.created_at = new Date().toISOString();
-    }
+      transaction.set(userRef, data, { merge: true });
 
-    await userRef.set(data, { merge: true });
-
-    return {
-      id: firebase_uid,
-      ...data,
-    };
+      return {
+        id: firebase_uid,
+        ...existingUser,
+        ...data,
+      };
+    });
   },
 };
 
