@@ -1,117 +1,104 @@
-
 const { db } = require("../config/firebase");
 
-const MakananModel = {
-  // READ: Mengambil semua makanan milik pengguna
-  getAll: async (uid) => {
-    const snapshot = await db
-      .collection("users")
-      .doc(uid)
-      .collection("custom_foods")
-      .get();
+function getFoodCollection(database, uid) {
+  return database
+    .collection("users")
+    .doc(uid)
+    .collection("custom_foods");
+}
 
-    return snapshot.docs.map((doc) => ({
-      id: doc.id,
-      ...doc.data(),
-    }));
-  },
+function createMakananModel(database) {
+  return {
+    getAll: async (uid) => {
+      const snapshot = await getFoodCollection(database, uid).get();
 
-  // READ: Mengambil detail makanan berdasarkan ID
-  getById: async (id, uid) => {
-    const docRef = db
-      .collection("users")
-      .doc(uid)
-      .collection("custom_foods")
-      .doc(id);
+      return snapshot.docs.map((doc) => ({
+        id: doc.id,
+        ...doc.data(),
+      }));
+    },
 
-    const snapshot = await docRef.get();
+    getById: async (id, uid) => {
+      const snapshot = await getFoodCollection(database, uid).doc(id).get();
 
-    if (!snapshot.exists) {
-      return null;
-    }
+      if (!snapshot.exists) {
+        return null;
+      }
 
-    return {
-      id: snapshot.id,
-      ...snapshot.data(),
-    };
-  },
+      return {
+        id: snapshot.id,
+        ...snapshot.data(),
+      };
+    },
 
-  // CREATE: Menambahkan makanan baru
-  // Urutan parameter disesuaikan dengan controller: (uid, data)
-  create: async (uid, data) => {
-    const docRef = await db
-      .collection("users")
-      .doc(uid)
-      .collection("custom_foods")
-      .add({
+    create: async (uid, data) => {
+      const now = new Date().toISOString();
+      const food = {
         nama_makanan: data.nama_makanan,
         kalori: Number(data.kalori),
-        protein: Number(data.protein || 0),
-        karbohidrat: Number(data.karbohidrat || 0),
-        lemak: Number(data.lemak || 0),
-        porsi: data.porsi || "1 porsi",
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
+        protein: Number(data.protein ?? 0),
+        karbohidrat: Number(data.karbohidrat ?? 0),
+        lemak: Number(data.lemak ?? 0),
+        porsi: data.porsi ?? "1 porsi",
+        created_at: now,
+        updated_at: now,
+      };
+      const docRef = getFoodCollection(database, uid).doc();
+
+      await docRef.create(food);
+
+      return {
+        id: docRef.id,
+        ...food,
+      };
+    },
+
+    update: async (id, uid, data) => {
+      const docRef = getFoodCollection(database, uid).doc(id);
+      const now = new Date().toISOString();
+
+      return database.runTransaction(async (transaction) => {
+        const snapshot = await transaction.get(docRef);
+
+        if (!snapshot.exists) {
+          return null;
+        }
+
+        const updates = {
+          nama_makanan: data.nama_makanan,
+          kalori: Number(data.kalori),
+          protein: Number(data.protein ?? 0),
+          karbohidrat: Number(data.karbohidrat ?? 0),
+          lemak: Number(data.lemak ?? 0),
+          porsi: data.porsi ?? "1 porsi",
+          updated_at: now,
+        };
+        transaction.update(docRef, updates);
+
+        return {
+          id: snapshot.id,
+          ...snapshot.data(),
+          ...updates,
+        };
       });
+    },
 
-    const snapshot = await docRef.get();
+    delete: async (id, uid) => {
+      const docRef = getFoodCollection(database, uid).doc(id);
 
-    return {
-      id: snapshot.id,
-      ...snapshot.data(),
-    };
-  },
+      return database.runTransaction(async (transaction) => {
+        const snapshot = await transaction.get(docRef);
 
-  // UPDATE: Memperbarui makanan
-  update: async (id, uid, data) => {
-    const docRef = db
-      .collection("users")
-      .doc(uid)
-      .collection("custom_foods")
-      .doc(id);
+        if (!snapshot.exists) {
+          return false;
+        }
 
-    const snapshot = await docRef.get();
+        transaction.delete(docRef);
+        return true;
+      });
+    },
+  };
+}
 
-    if (!snapshot.exists) {
-      return null;
-    }
-
-    await docRef.update({
-      nama_makanan: data.nama_makanan,
-      kalori: Number(data.kalori),
-      protein: Number(data.protein || 0),
-      karbohidrat: Number(data.karbohidrat || 0),
-      lemak: Number(data.lemak || 0),
-      porsi: data.porsi || "1 porsi",
-      updated_at: new Date().toISOString(),
-    });
-
-    const updatedSnapshot = await docRef.get();
-
-    return {
-      id: updatedSnapshot.id,
-      ...updatedSnapshot.data(),
-    };
-  },
-
-  // DELETE: Menghapus makanan
-  delete: async (id, uid) => {
-    const docRef = db
-      .collection("users")
-      .doc(uid)
-      .collection("custom_foods")
-      .doc(id);
-
-    const snapshot = await docRef.get();
-
-    if (!snapshot.exists) {
-      return false;
-    }
-
-    await docRef.delete();
-
-    return true;
-  },
-};
-
-module.exports = MakananModel;
+module.exports = createMakananModel(db);
+module.exports.createMakananModel = createMakananModel;
