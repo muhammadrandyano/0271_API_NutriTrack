@@ -14,6 +14,7 @@ test(
     process.env.DEV_BYPASS_UID = `nutritrack-test-${randomUUID()}`;
 
     const app = require("../app");
+    const { db } = require("../src/config/firebase");
     const MakananModel = require("../src/models/makananModel");
     const RiwayatModel = require("../src/models/riwayatModel");
     const userId = process.env.DEV_BYPASS_UID;
@@ -28,6 +29,21 @@ test(
     let foodId;
     let historyId;
     try {
+      const syncResponse = await fetch(`${baseUrl}/api/auth/sync`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          uid: "untrusted-body-uid",
+          email: "untrusted@example.com",
+          nama_lengkap: "",
+        }),
+      });
+      assert.equal(syncResponse.status, 200);
+      const syncedUser = (await syncResponse.json()).data;
+      assert.equal(syncedUser.firebase_uid, userId);
+      assert.equal(syncedUser.email, "dev.nutritrack@example.com");
+      assert.equal(syncedUser.nama_lengkap, "Dev NutriTrack");
+
       const createFoodResponse = await fetch(`${baseUrl}/api/makanan`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -115,9 +131,13 @@ test(
             await MakananModel.delete(foodId, userId);
           }
         } finally {
-          await new Promise((resolve, reject) => {
-            server.close((error) => (error ? reject(error) : resolve()));
-          });
+          try {
+            await db.collection("users").doc(userId).delete();
+          } finally {
+            await new Promise((resolve, reject) => {
+              server.close((error) => (error ? reject(error) : resolve()));
+            });
+          }
         }
       }
     }

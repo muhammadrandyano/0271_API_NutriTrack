@@ -79,7 +79,9 @@ test("malformed JSON returns a consistent client error", async (t) => {
     }
   );
   assert.equal(response.status, 400);
-  assert.equal((await response.json()).success, false);
+  const body = await response.json();
+  assert.equal(body.success, false);
+  assert.equal(body.message, "Format JSON request tidak valid");
 });
 
 test("production refuses to start with the development authentication bypass", () => {

@@ -13,26 +13,32 @@ const authController = {
 
   syncUser: async (req, res) => {
     if (req.body !== undefined && !isObject(req.body)) {
-      throw new ApiError(400, "Body request harus berupa object JSON");
+      throw new ApiError(
+        400,
+        'Body request harus berupa object JSON, misalnya {"nama_lengkap":"Nama Pengguna"}'
+      );
     }
 
     const { uid, name, email } = req.user;
-    const customNama = req.body?.nama_lengkap ?? req.body?.nama;
+    const requestedName =
+      req.body?.nama_lengkap ?? req.body?.nama ?? req.body?.name;
+    const customNama =
+      typeof requestedName === "string" ? requestedName.trim() : requestedName;
     if (
       customNama !== undefined &&
+      customNama !== null &&
       (typeof customNama !== "string" ||
-        customNama.trim().length === 0 ||
-        Array.from(customNama.trim()).length > 120)
+        Array.from(customNama).length > 120)
     ) {
       throw new ApiError(
         400,
-        "nama_lengkap harus berupa teks 1 sampai 120 karakter"
+        "nama_lengkap, nama, atau name harus berupa teks maksimal 120 karakter"
       );
     }
 
     const user = await UserModel.upsertFromFirebase({
       firebase_uid: uid,
-      nama: customNama?.trim() || name,
+      nama: customNama || name,
       email,
     });
 
