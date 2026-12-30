@@ -1,117 +1,273 @@
 # NutriTrack Backend API
 
-REST API NutriTrack menggunakan Node.js, Express.js, Firebase Authentication,
-dan Cloud Firestore. Data makanan, riwayat konsumsi, dan profil disimpan di
-Firestore pada dokumen milik Firebase UID masing-masing pengguna.
+REST API untuk aplikasi **NutriTrack**, aplikasi pemantauan asupan nutrisi harian yang dibangun menggunakan Node.js, Express.js, Firebase Authentication, dan Cloud Firestore.
 
-## Teknologi
+Backend bertanggung jawab menangani autentikasi pengguna, pengelolaan data makanan, pencatatan konsumsi, serta penyajian ringkasan nutrisi. Setiap data pengguna disimpan secara terpisah berdasarkan Firebase UID yang telah diverifikasi.
 
-- Node.js 22 atau lebih baru (syarat Firebase Admin SDK 14)
-- Express 5
-- Firebase Admin SDK 14.7+ (Authentication dan Firestore)
-- Helmet, CORS, dan express-rate-limit
-- Node.js built-in test runner
+## Teknologi yang Digunakan
 
-## Struktur
+- **Node.js 22+** – Runtime JavaScript.
+- **Express 5** – Framework REST API.
+- **Firebase Admin SDK 14.7+** – Integrasi Firebase Authentication dan Cloud Firestore.
+- **Cloud Firestore** – Database NoSQL.
+- **Helmet** – Pengamanan HTTP headers.
+- **CORS** – Pengaturan akses lintas origin.
+- **express-rate-limit** – Pembatasan request API.
+- **Node.js Built-in Test Runner** – Pengujian otomatis backend.
+
+## Arsitektur Sistem
+
+Alur komunikasi aplikasi:
 
 ```text
-app.js
-src/
-  config/          Firebase, runtime environment, dan pemeriksaan koneksi
-  controllers/     Handler endpoint auth, makanan, dan riwayat
-  middlewares/     Verifikasi Firebase ID token
-  models/          Operasi Firestore dengan scope Firebase UID
-  routes/          Routing API
-  validations/     Validasi payload dan parameter
-test/              Tes validasi dan endpoint HTTP
-testHelpers/       Helper dispatch untuk tes controller
+Android Application
+        |
+        | HTTP Request + Firebase ID Token
+        v
+   Express REST API
+        |
+        v
+ Firebase Authentication
+ (Token Verification)
+        |
+        v
+   API Controllers
+        |
+        v
+    Data Models
+        |
+        v
+    Cloud Firestore
 ```
 
-## Persyaratan dan menjalankan lokal
+Setiap request ke endpoint privat harus membawa Firebase ID Token yang valid. Backend memverifikasi token sebelum memberikan akses terhadap data pengguna.
 
-1. Gunakan Node.js 22+ dan jalankan `npm install`.
-2. Salin `.env.example` menjadi `.env`, lalu isi konfigurasi yang diperlukan.
-3. Siapkan kredensial Firebase Admin melalui salah satu cara di bawah ini.
-4. Jalankan `npm test`, lalu mulai server dengan `npm run dev` atau
-   `npm start`. Server mendengarkan pada `0.0.0.0` dan port dari `PORT`
-   (default `3000`).
+## Struktur Folder
 
-File `.env`, service account JSON, dan file private key tidak boleh masuk Git.
-`.gitignore` melindungi file tersebut; `.env.example` hanya berisi placeholder.
+```text
+0271_API_NutriTrack/
+│
+├── app.js
+├── package.json
+├── package-lock.json
+├── .env.example
+├── .gitignore
+├── README.md
+│
+├── src/
+│   ├── config/
+│   │   ├── firebase.js
+│   │   ├── runtime.js
+│   │   └── testConnection.js
+│   │
+│   ├── controllers/
+│   │   ├── authController.js
+│   │   ├── makananController.js
+│   │   └── riwayatController.js
+│   │
+│   ├── middlewares/
+│   │   ├── authMiddleware.js
+│   │   └── errorHandler.js
+│   │
+│   ├── models/
+│   │   ├── makananModel.js
+│   │   ├── riwayatModel.js
+│   │   └── userModel.js
+│   │
+│   ├── routes/
+│   │   ├── authRoutes.js
+│   │   ├── makananRoutes.js
+│   │   └── riwayatRoutes.js
+│   │
+│   ├── services/
+│   ├── utils/
+│   └── validations/
+│
+├── test/
+├── testHelpers/
+└── database/
+```
 
-### Firebase Admin dan Firestore
+*Struktur di atas menggambarkan komponen utama project; sesuaikan nama file dengan kondisi repository terbaru.*
 
-Pilih salah satu:
+## Persyaratan Sistem
 
-- Set `FIREBASE_SERVICE_ACCOUNT_PATH` ke path file service account lokal; atau
-- Set `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, dan
-  `FIREBASE_PRIVATE_KEY` (newline private key ditulis sebagai `\n`); atau
-- Gunakan Application Default Credentials pada lingkungan Google Cloud.
+Sebelum menjalankan backend, pastikan perangkat sudah memiliki:
 
-Pada development lokal saja, jika konfigurasi di atas tidak diatur, server
-otomatis memakai `serviceAccountKey.json` atau nama file legacy
-`serviceAccountKey.json.json` jika tersedia. Kedua nama dilindungi `.gitignore`.
-Di production tidak ada pencarian otomatis file lokal.
+- Node.js versi 22 atau lebih baru.
+- npm.
+- Git.
+- Akun dan project Firebase.
+- Firebase Authentication yang telah diaktifkan.
+- Cloud Firestore yang telah dibuat.
 
-`npm run test:firebase` melakukan pemeriksaan baca-saja dengan meminta daftar
-koleksi Firestore. Perintah ini membutuhkan Firebase Admin credentials yang
-valid dan akses jaringan; tidak berjalan sebagai bagian dari `npm test`.
+## Instalasi dan Menjalankan Backend
 
-`USE_DEV_BYPASS` default-nya `false`. Aktifkan hanya untuk pengembangan lokal
-yang terisolasi. Server akan menolak startup bila bypass diaktifkan dengan
-`NODE_ENV=production`. `DEV_BYPASS_UID` hanya mengubah UID lokal saat bypass
-aktif; nilai default tetap `dev-user-nutritrack-0271`. Endpoint data saat
-bypass aktif tetap memakai Firestore.
+### 1. Clone repository
 
-`CORS_ORIGIN` adalah daftar origin HTTP(S) tanpa path yang dipisahkan koma.
-Production wajib memiliki allowlist valid. Di development, bila tidak diatur,
-middleware CORS memakai default package yang mengizinkan request browser dari
-semua origin; atur allowlist khusus bila dibutuhkan.
+```bash
+git clone https://github.com/muhammadrandyano/0271_API_NutriTrack.git
+```
 
-Jika server berjalan di belakang reverse proxy, `TRUST_PROXY_HOPS` dapat
-diatur ke jumlah hop tepercaya (bilangan bulat, misalnya `1`). Jangan gunakan
-nilai boolean `true`; jumlah hop harus sesuai topologi proxy deployment.
+### 2. Masuk ke folder project
 
-## Autentikasi
+```bash
+cd 0271_API_NutriTrack
+```
 
-Kecuali endpoint health, endpoint API membutuhkan Firebase ID token:
+### 3. Install dependencies
+
+```bash
+npm install
+```
+
+### 4. Konfigurasi environment
+
+Salin file `.env.example` menjadi `.env`.
+
+```bash
+copy .env.example .env
+```
+
+Sesuaikan konfigurasi environment berdasarkan kebutuhan pengembangan.
+
+### 5. Konfigurasi Firebase Admin SDK
+
+Backend mendukung beberapa metode penyediaan kredensial Firebase Admin:
+
+1. Menggunakan `FIREBASE_SERVICE_ACCOUNT_PATH` untuk menunjuk file service account lokal.
+2. Menggunakan `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, dan `FIREBASE_PRIVATE_KEY`.
+3. Menggunakan Application Default Credentials pada lingkungan Google Cloud.
+
+Untuk pengembangan lokal, backend juga mendukung pencarian otomatis file `serviceAccountKey.json` atau nama file legacy `serviceAccountKey.json.json` apabila konfigurasi kredensial lainnya tidak tersedia.
+
+Pencarian otomatis file lokal tidak digunakan pada production.
+
+**Penting:** File `.env`, service account JSON, dan private key tidak boleh diunggah ke repository GitHub.
+
+### 6. Jalankan pengujian
+
+```bash
+npm test
+```
+
+### 7. Jalankan server
+
+Mode development:
+
+```bash
+npm run dev
+```
+
+Mode normal:
+
+```bash
+npm start
+```
+
+Server menggunakan port berdasarkan konfigurasi `PORT`, dengan nilai default `3000`, dan mendengarkan pada `0.0.0.0`.
+
+Jika berhasil, server dapat diakses melalui:
+
+```text
+http://localhost:3000
+```
+
+## Konfigurasi Keamanan
+
+### Firebase Authentication
+
+Endpoint privat memerlukan Firebase ID Token yang valid.
 
 ```http
 Authorization: Bearer <firebase-id-token>
 ```
 
-Data dipisahkan per UID dari token terverifikasi di Firestore:
+Firebase UID diperoleh dari token yang sudah diverifikasi. Pengguna tidak dapat menentukan UID pemilik data melalui request body atau parameter URL.
 
-- `users/{uid}`
-- `users/{uid}/custom_foods/{foodId}`
-- `users/{uid}/riwayat/{historyId}`
+### Development Authentication Bypass
 
-Klien tidak dapat memilih UID pemilik lewat request body atau parameter.
+Konfigurasi `USE_DEV_BYPASS` secara default bernilai `false`.
 
-## Endpoint
+Bypass hanya diperbolehkan untuk pengembangan lokal yang terisolasi. Server menolak startup apabila bypass diaktifkan pada lingkungan production.
 
-Semua endpoint mengembalikan JSON dengan `status` dan `success`. Respons data
-berhasil menggunakan properti `data`; error menyertakan `message`.
+### CORS
 
-| Method | Path | Keterangan |
-| --- | --- | --- |
-| `GET` | `/` | Health check tanpa autentikasi |
-| `GET` | `/api/profile` | Profil dari Firebase ID token |
-| `POST` | `/api/auth/sync` | Sinkronkan nama/email Firebase ke Firestore; body opsional `{ "nama_lengkap": "Nama" }` |
-| `GET` | `/api/makanan` | Daftar makanan milik pengguna |
-| `GET` | `/api/makanan/:id` | Detail makanan milik pengguna |
-| `POST` | `/api/makanan` | Buat makanan kustom |
-| `PUT` | `/api/makanan/:id` | Ganti data makanan kustom |
-| `DELETE` | `/api/makanan/:id` | Hapus makanan kustom |
-| `GET` | `/api/riwayat?tanggal=YYYY-MM-DD` | Riwayat dan ringkasan nutrisi per tanggal (default: tanggal UTC hari ini) |
-| `POST` | `/api/riwayat` | Catat konsumsi makanan milik pengguna |
-| `DELETE` | `/api/riwayat/:id` | Hapus riwayat milik pengguna |
+`CORS_ORIGIN` digunakan untuk menentukan daftar origin yang diperbolehkan. Nilainya berupa daftar origin HTTP/HTTPS tanpa path dan dipisahkan dengan koma.
 
-Contoh body makanan (kalori wajib; nilai nutrisi lain default `0`):
+Production wajib menggunakan allowlist origin yang valid.
+
+### Rate Limiting
+
+API memiliki pembatasan maksimal 300 request per 15 menit per alamat IP.
+
+### Proxy Configuration
+
+`TRUST_PROXY_HOPS` dapat digunakan untuk mengatur jumlah proxy tepercaya ketika backend berjalan di belakang reverse proxy. Gunakan bilangan bulat non-negatif sesuai topologi deployment.
+
+## Struktur Database Firestore
+
+Data pengguna disimpan menggunakan struktur berikut:
+
+```text
+users/
+  {uid}/
+    custom_foods/
+      {foodId}
+    riwayat/
+      {historyId}
+```
+
+Keterangan:
+
+- `users/{uid}` menyimpan profil pengguna.
+- `custom_foods` menyimpan koleksi makanan milik pengguna.
+- `riwayat` menyimpan catatan konsumsi makanan pengguna.
+
+Pemisahan berdasarkan Firebase UID memastikan setiap pengguna hanya dapat mengakses data miliknya sendiri melalui backend.
+
+## Dokumentasi Endpoint API
+
+Seluruh endpoint mengembalikan respons JSON dengan properti `status` dan `success`.
+
+### Health Check
+
+| Method | Endpoint | Keterangan |
+|---|---|---|
+| GET | `/` | Memeriksa status server API |
+
+### Autentikasi dan Profil
+
+| Method | Endpoint | Keterangan |
+|---|---|---|
+| GET | `/api/profile` | Mendapatkan profil pengguna berdasarkan Firebase ID Token |
+| POST | `/api/auth/sync` | Menyinkronkan profil pengguna ke Firestore |
+
+Contoh request sinkronisasi:
 
 ```json
 {
-  "nama_makanan": "Nasi putih",
+  "nama_lengkap": "Nama Pengguna"
+}
+```
+
+Field nama bersifat opsional. Identitas pengguna tetap berasal dari Firebase ID Token yang telah diverifikasi.
+
+### Makanan
+
+| Method | Endpoint | Keterangan |
+|---|---|---|
+| GET | `/api/makanan` | Mendapatkan seluruh makanan pengguna |
+| GET | `/api/makanan/:id` | Mendapatkan detail makanan |
+| POST | `/api/makanan` | Menambahkan makanan |
+| PUT | `/api/makanan/:id` | Memperbarui makanan |
+| DELETE | `/api/makanan/:id` | Menghapus makanan |
+
+Contoh request menambahkan makanan:
+
+```json
+{
+  "nama_makanan": "Nasi Putih",
   "kalori": 200,
   "protein": 4,
   "karbohidrat": 45,
@@ -120,7 +276,15 @@ Contoh body makanan (kalori wajib; nilai nutrisi lain default `0`):
 }
 ```
 
-Contoh body riwayat:
+### Riwayat Konsumsi
+
+| Method | Endpoint | Keterangan |
+|---|---|---|
+| GET | `/api/riwayat?tanggal=YYYY-MM-DD` | Mendapatkan riwayat dan ringkasan nutrisi |
+| POST | `/api/riwayat` | Mencatat konsumsi makanan |
+| DELETE | `/api/riwayat/:id` | Menghapus riwayat konsumsi |
+
+Contoh request mencatat konsumsi:
 
 ```json
 {
@@ -130,37 +294,107 @@ Contoh body riwayat:
 }
 ```
 
-Nama makanan dibatasi 120 karakter, porsi 80 karakter, angka nutrisi harus
-finite dan tidak negatif, jumlah porsi harus lebih besar dari nol, dan tanggal
-mengikuti tanggal kalender `YYYY-MM-DD` yang valid. Body JSON dibatasi 1 MB;
-API dibatasi 300 request per 15 menit per alamat IP.
+Parameter tanggal bersifat opsional. Jika tidak diberikan, backend menggunakan tanggal UTC hari ini.
 
-## Pengujian
+## Validasi dan Penanganan Error
 
-- `npm test`: tes unit validasi dan tes HTTP health, autentikasi tanpa token,
-  handler error, controller, model dengan Firestore fake, serta konfigurasi
-  security. Tidak memerlukan credential Firebase; tes integrasi Firestore
-  dilewati.
-- `npm run test:firebase`: koneksi baca-saja ke Firestore; perlu credential
-  lokal/deployment dan tidak mencetak nilai credential.
-- `npm run test:integration`: CRUD makanan dan riwayat melalui HTTP dan
-  Firestore nyata. Opt-in dengan `RUN_FIREBASE_INTEGRATION_TESTS=true` serta
-  credential Firebase. Tes menggunakan UID bypass acak dan membersihkan hanya
-  dokumen yang dibuatnya; jangan jalankan pada project yang tidak boleh menerima
-  penulisan data.
+Backend menerapkan validasi pada request untuk menjaga konsistensi data.
 
-Middleware Firebase diuji dengan verifier terinjeksi untuk token valid,
-invalid, dan outage. Tes integrasi menggunakan development bypass dan tidak
-menguji token ID yang diterbitkan Firebase; untuk menguji token sungguhan,
-gunakan token uji dari Firebase project Anda.
+Ketentuan validasi meliputi:
 
-## Progress
+- Nama makanan maksimal 120 karakter.
+- Keterangan porsi maksimal 80 karakter.
+- Angka nutrisi harus berupa angka finite dan tidak negatif.
+- Jumlah porsi harus lebih besar dari nol.
+- Tanggal harus menggunakan format `YYYY-MM-DD` dan merupakan tanggal kalender yang valid.
+- ID dokumen Firestore harus valid.
+- Ukuran request JSON maksimal 1 MB.
 
-- Server Express, konfigurasi Firebase Admin, dan middleware keamanan tersedia.
-- Token Firebase diverifikasi sebelum mengakses endpoint privat.
-- CRUD makanan, sinkronisasi profil, serta pencatatan/penghapusan riwayat
-  menggunakan scope Firebase UID.
-- Penulisan makanan dan riwayat berjalan dalam transaksi Firestore; CRUD
-  endpoint dan cleanup data uji dapat diperiksa lewat tes integrasi opt-in.
-- Validasi request, error JSON terpusat, dokumentasi endpoint, serta tes
-  unit/HTTP tersedia.
+Backend juga menyediakan error handler terpusat untuk menghasilkan respons error JSON yang konsisten.
+
+## Pengujian Backend
+
+Pengujian dilakukan menggunakan Node.js Built-in Test Runner.
+
+### 1. Unit Test dan HTTP Test
+
+```bash
+npm test
+```
+
+Pengujian mencakup:
+
+- Health check.
+- Autentikasi dan validasi Firebase token.
+- Validasi request.
+- CRUD makanan.
+- CRUD riwayat konsumsi.
+- Error handling.
+- Konfigurasi keamanan.
+- Pembatasan akses data berdasarkan Firebase UID.
+
+Pengujian reguler tidak membutuhkan kredensial Firebase asli. Tes integrasi Firestore dilewati pada proses ini.
+
+### 2. Firebase Connection Test
+
+```bash
+npm run test:firebase
+```
+
+Pengujian ini melakukan pemeriksaan baca-saja terhadap Firestore dan membutuhkan Firebase Admin credentials yang valid serta koneksi internet.
+
+### 3. Firestore Integration Test
+
+```bash
+npm run test:integration
+```
+
+Tes integrasi dijalankan secara opt-in menggunakan konfigurasi:
+
+```text
+RUN_FIREBASE_INTEGRATION_TESTS=true
+```
+
+Pengujian mencakup proses CRUD makanan dan riwayat melalui HTTP dengan Firestore nyata.
+
+Tes menggunakan UID bypass acak pada lingkungan non-production dan membersihkan dokumen yang dibuat selama pengujian. Jalankan hanya pada Firebase project yang memang disiapkan untuk pengujian.
+
+Pengujian middleware juga mencakup token valid, token tidak valid, dan gangguan verifikasi Firebase melalui verifier yang diinjeksi.
+
+## Progress Pengembangan
+
+- [x] Implementasi REST API menggunakan Node.js dan Express.
+- [x] Integrasi Firebase Admin SDK.
+- [x] Integrasi Firebase Authentication.
+- [x] Integrasi Cloud Firestore.
+- [x] Middleware verifikasi Firebase ID Token.
+- [x] Sinkronisasi profil pengguna.
+- [x] CRUD makanan kustom.
+- [x] Pencatatan konsumsi makanan.
+- [x] Pengambilan riwayat konsumsi.
+- [x] Penghapusan riwayat konsumsi.
+- [x] Pemisahan data berdasarkan Firebase UID.
+- [x] Validasi request dan parameter.
+- [x] Centralized error handling.
+- [x] Konfigurasi keamanan API.
+- [x] Unit test dan HTTP test.
+- [x] Firebase integration test opt-in.
+
+## Repository
+
+**GitHub Backend:**
+
+https://github.com/muhammadrandyano/0271_API_NutriTrack.git
+
+## Pengembang
+
+**Muhammad Randyano**
+
+- NIM: 20240140271
+- Kelas: D
+- Universitas Muhammadiyah Yogyakarta
+- Tahun: 2026
+
+---
+
+*NutriTrack Backend API — Backend service untuk mendukung pengelolaan dan pemantauan asupan nutrisi harian.*
